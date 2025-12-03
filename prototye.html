@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>EcoReward - Basic Version</title>
+    <style>
+        /* Basic CSS for a clean, simple look */
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f0f0f0;
+            padding: 20px;
+        }
+
+        .container {
+            width: 350px;
+            margin: 0 auto; /* Centers the div */
+            background-color: white;
+            border: 1px solid #ccc;
+            padding: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            color: green;
+            font-size: 24px;
+        }
+
+        h2 {
+            font-size: 18px;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 5px;
+        }
+
+        /* Simple form styling */
+        label {
+            display: block;
+            margin-top: 10px;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 8px;
+            margin-top: 5px;
+            box-sizing: border-box; /* Keeps padding inside width */
+        }
+
+        button {
+            width: 100%;
+            padding: 10px;
+            margin-top: 15px;
+            background-color: green;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: darkgreen;
+        }
+
+        .logout-btn {
+            background-color: #666;
+            margin-top: 5px;
+        }
+
+        /* Utility class to hide screens */
+        .hidden {
+            display: none;
+        }
+
+        /* Message box for errors/success */
+        .message-box {
+            margin-top: 10px;
+            padding: 10px;
+            background-color: #e8f5e9;
+            border: 1px solid green;
+            display: none;
+            text-align: center;
+        }
+
+        .error {
+            background-color: #ffebee;
+            border-color: red;
+        }
+
+        /* History list styling */
+        ul {
+            padding-left: 20px;
+        }
+        li {
+            margin-bottom: 5px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>EcoReward App</h1>
+
+        <!-- LOGIN SCREEN -->
+        <div id="loginScreen">
+            <h2>Login</h2>
+            
+            <label>Select Role:</label>
+            <select id="roleSelect" onchange="toggleLoginHint()">
+                <option value="user">Resident</option>
+                <option value="collector">Waste Collector</option>
+            </select>
+
+            <label>Username:</label>
+            <input type="text" id="usernameInput" placeholder="Enter username">
+            <small id="userHint" style="color: grey;">(Hint: use 'user')</small>
+            
+            <label>Password:</label>
+            <input type="password" id="passwordInput" placeholder="Enter password">
+            <small style="color: grey;">(Hint: use '123')</small>
+
+            <button onclick="login()">Login</button>
+            <div id="loginMsg" class="message-box"></div>
+        </div>
+
+        <!-- RESIDENT DASHBOARD -->
+        <div id="userScreen" class="hidden">
+            <h2>Welcome, Resident</h2>
+            <p>Your Points: <b id="displayPoints">0</b></p>
+
+            <div style="border: 1px solid #ddd; padding: 10px; margin-bottom: 10px;">
+                <label>Type of Waste:</label>
+                <select id="wasteType">
+                    <option value="kitchen">Kitchen Scraps (10 pts/kg)</option>
+                    <option value="garden">Garden Waste (5 pts/kg)</option>
+                    <option value="paper">Paper (8 pts/kg)</option>
+                </select>
+
+                <label>Quantity (kg):</label>
+                <input type="number" id="wasteAmount" placeholder="0.0">
+
+                <button onclick="addWaste()">Submit Waste</button>
+            </div>
+
+            <div id="userMsg" class="message-box"></div>
+
+            <h3>My History</h3>
+            <ul id="userHistory">
+                <!-- List items go here -->
+            </ul>
+
+            <button class="logout-btn" onclick="logout()">Logout</button>
+        </div>
+
+        <!-- COLLECTOR DASHBOARD -->
+        <div id="collectorScreen" class="hidden">
+            <h2>Collector Dashboard</h2>
+            <p>View all resident submissions here.</p>
+
+            <div style="height: 300px; overflow-y: scroll; border: 1px solid #ccc; padding: 10px;">
+                <ul id="globalHistory">
+                    <!-- All items go here -->
+                </ul>
+            </div>
+
+            <button class="logout-btn" onclick="logout()">Logout</button>
+        </div>
+
+    </div>
+
+    <script>
+        // Simple Global Variables
+        var currentUser = "";
+        
+        // Setup simplified data if it doesn't exist
+        if (localStorage.getItem("simpleEcoData") === null) {
+            var initialData = {
+                users: {
+                    "user": { pass: "123", points: 0, history: [] }
+                },
+                collectors: {
+                    "admin": { pass: "123" }
+                },
+                allSubmissions: []
+            };
+            // Converting object to string to save in browser
+            localStorage.setItem("simpleEcoData", JSON.stringify(initialData));
+        }
+
+        // Function to handle login
+        function login() {
+            var role = document.getElementById("roleSelect").value;
+            var user = document.getElementById("usernameInput").value;
+            var pass = document.getElementById("passwordInput").value;
+            var msgBox = document.getElementById("loginMsg");
+
+            // Get data from storage
+            var data = JSON.parse(localStorage.getItem("simpleEcoData"));
+
+            if (role === "user") {
+                // Check if user exists and password matches
+                if (data.users[user] && data.users[user].pass === pass) {
+                    currentUser = user;
+                    showPage("userScreen");
+                    updateUserPage();
+                } else {
+                    msgBox.style.display = "block";
+                    msgBox.innerText = "Wrong username or password!";
+                    msgBox.className = "message-box error";
+                }
+            } else {
+                // Check collector
+                if (data.collectors[user] && data.collectors[user].pass === pass) {
+                    currentUser = user;
+                    showPage("collectorScreen");
+                    updateCollectorPage();
+                } else {
+                    msgBox.style.display = "block";
+                    msgBox.innerText = "Wrong admin credentials!";
+                    msgBox.className = "message-box error";
+                }
+            }
+        }
+
+        // Function to add waste
+        function addWaste() {
+            var typeSelect = document.getElementById("wasteType");
+            var type = typeSelect.options[typeSelect.selectedIndex].text;
+            var typeValue = typeSelect.value;
+            var kg = document.getElementById("wasteAmount").value;
+            var msgBox = document.getElementById("userMsg");
+
+            if (kg === "" || kg <= 0) {
+                msgBox.style.display = "block";
+                msgBox.innerText = "Please enter a valid weight.";
+                msgBox.className = "message-box error";
+                return;
+            }
+
+            // Calculate points
+            var pointsPerKg = 0;
+            if (typeValue === "kitchen") pointsPerKg = 10;
+            if (typeValue === "garden") pointsPerKg = 5;
+            if (typeValue === "paper") pointsPerKg = 8;
+
+            var totalPoints = Math.floor(kg * pointsPerKg);
+
+            // Save to data
+            var data = JSON.parse(localStorage.getItem("simpleEcoData"));
+            
+            // Create a record string
+            var record = "Recycled " + kg + "kg of " + type + " (+" + totalPoints + " pts)";
+            
+            // Add to user history
+            data.users[currentUser].points += totalPoints;
+            data.users[currentUser].history.push(record);
+
+            // Add to global history for collector
+            var globalRecord = "User " + currentUser + ": " + record;
+            data.allSubmissions.push(globalRecord);
+
+            // Save back to storage
+            localStorage.setItem("simpleEcoData", JSON.stringify(data));
+
+            // Show success message
+            msgBox.style.display = "block";
+            msgBox.innerText = "Success! Added " + totalPoints + " points.";
+            msgBox.className = "message-box";
+
+            // Clear input and update screen
+            document.getElementById("wasteAmount").value = "";
+            updateUserPage();
+        }
+
+        // Function to update User Screen
+        function updateUserPage() {
+            var data = JSON.parse(localStorage.getItem("simpleEcoData"));
+            var userData = data.users[currentUser];
+
+            document.getElementById("displayPoints").innerText = userData.points;
+            
+            var list = document.getElementById("userHistory");
+            list.innerHTML = ""; // Clear list
+
+            // Loop through history array backwards to show newest first
+            for (var i = userData.history.length - 1; i >= 0; i--) {
+                var li = document.createElement("li");
+                li.innerText = userData.history[i];
+                list.appendChild(li);
+            }
+        }
+
+        // Function to update Collector Screen
+        function updateCollectorPage() {
+            var data = JSON.parse(localStorage.getItem("simpleEcoData"));
+            var list = document.getElementById("globalHistory");
+            list.innerHTML = "";
+
+            if (data.allSubmissions.length === 0) {
+                list.innerHTML = "<p>No submissions yet.</p>";
+            } else {
+                // Loop backwards
+                for (var i = data.allSubmissions.length - 1; i >= 0; i--) {
+                    var li = document.createElement("li");
+                    li.innerText = data.allSubmissions[i];
+                    list.appendChild(li);
+                }
+            }
+        }
+
+        // Helper to switch screens
+        function showPage(pageId) {
+            // Hide all pages
+            document.getElementById("loginScreen").className = "hidden";
+            document.getElementById("userScreen").className = "hidden";
+            document.getElementById("collectorScreen").className = "hidden";
+            
+            // Show requested page
+            document.getElementById(pageId).className = "";
+
+            // Clear messages
+            document.getElementById("loginMsg").style.display = "none";
+            document.getElementById("userMsg").style.display = "none";
+        }
+
+        // Logout function
+        function logout() {
+            currentUser = "";
+            document.getElementById("usernameInput").value = "";
+            document.getElementById("passwordInput").value = "";
+            showPage("loginScreen");
+        }
+
+        // Helper for login hint text
+        function toggleLoginHint() {
+            var role = document.getElementById("roleSelect").value;
+            var hint = document.getElementById("userHint");
+            if(role === 'user') {
+                hint.innerText = "(Hint: use 'user')";
+            } else {
+                hint.innerText = "(Hint: use 'admin')";
+            }
+        }
+    </script>
+
+</body>
+</html>
